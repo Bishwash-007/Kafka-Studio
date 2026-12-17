@@ -1,26 +1,215 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* ------------------------------------------------------------------
+   Kafka Studio — "Metamorphosis" design tokens
+   Ink / Paper / Pink. Theme flips via [data-theme] on <html>.
+------------------------------------------------------------------- */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --ink: #0a0a0a;
+  --paper: #fafaf7;
+  --pink: #ff2e88;
+  --pink-deep: #d81b6c; /* AA-safe pink for small text on paper */
+
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --muted: #6b6b66;
+  --line: rgb(10 10 10 / 0.12);
+  --surface: #f1f0ea;
+  --accent-text: var(--pink-deep);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: var(--ink);
+  --fg: var(--paper);
+  --muted: #94948d;
+  --line: rgb(250 250 247 / 0.14);
+  --surface: #151514;
+  --accent-text: var(--pink);
+
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-pink: var(--pink);
+  --color-accent-text: var(--accent-text);
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-body), sans-serif;
+  --font-serif: var(--font-serif-face), Georgia, serif;
+
+  --text-mega: clamp(3.5rem, 13vw, 15rem);
+  --text-giant: clamp(3rem, 9vw, 9.5rem);
+  --text-huge: clamp(2.5rem, 6vw, 6rem);
+  --text-big: clamp(2rem, 4vw, 3.75rem);
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--fg);
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  ::selection {
+    background: var(--pink);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pink);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.035em;
+    line-height: 0.92;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Italic serif emphasis word, e.g. We turn <em class="em">ideas</em> into software */
+  .em {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+
+  .pink-em {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 400;
+    color: var(--pink);
+    letter-spacing: -0.02em;
+  }
+
+  .eyebrow {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--pink);
+  }
+
+  .container-x {
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 3.5rem);
+    max-width: 112rem;
+  }
+
+  .hairline {
+    border-color: var(--line);
+  }
+
+  /* Wireframe "before" layer used by the x-ray lens when no before image exists */
+  .wireframe {
+    background-color: var(--surface);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .link-underline {
+    background-image: linear-gradient(var(--pink), var(--pink));
+    background-size: 0% 2px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 0.5s var(--ease-out-expo);
+  }
+  .link-underline:hover,
+  .link-underline:focus-visible {
+    background-size: 100% 2px;
+  }
+
+  /* Markdown prose (blog, case studies, service pages) */
+  .prose-kafka {
+    font-size: 1.125rem;
+    line-height: 1.75;
+    max-width: 68ch;
+  }
+  .prose-kafka > * + * { margin-top: 1.25em; }
+  .prose-kafka h2 { font-size: clamp(1.75rem, 3vw, 2.5rem); margin-top: 2em; line-height: 1.05; }
+  .prose-kafka h3 { font-size: clamp(1.35rem, 2.2vw, 1.75rem); margin-top: 1.75em; line-height: 1.1; }
+  .prose-kafka a { text-decoration: underline; text-decoration-color: var(--pink); text-underline-offset: 3px; text-decoration-thickness: 2px; }
+  .prose-kafka strong { font-weight: 700; }
+  .prose-kafka ul { list-style: none; padding-left: 0; }
+  .prose-kafka ul > li { position: relative; padding-left: 1.5rem; }
+  .prose-kafka ul > li + li { margin-top: 0.5em; }
+  .prose-kafka ul > li::before { content: ""; position: absolute; left: 0; top: 0.7em; width: 0.5rem; height: 0.5rem; background: var(--pink); border-radius: 999px; }
+  .prose-kafka ol { list-style: decimal; padding-left: 1.4rem; }
+  .prose-kafka blockquote { border-left: 3px solid var(--pink); padding-left: 1.25rem; font-family: var(--font-serif); font-style: italic; font-size: 1.5em; line-height: 1.3; }
+  .prose-kafka code { background: var(--surface); padding: 0.15em 0.4em; border-radius: 6px; font-size: 0.9em; }
+  .prose-kafka pre { background: var(--surface); padding: 1.25rem; border-radius: 14px; overflow-x: auto; font-size: 0.9rem; }
+  .prose-kafka pre code { background: none; padding: 0; }
+  .prose-kafka img { border-radius: 16px; width: 100%; }
+  .prose-kafka hr { border-color: var(--line); }
+  .prose-kafka table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+  .prose-kafka th, .prose-kafka td { border-bottom: 1px solid var(--line); padding: 0.6rem 0.4rem; text-align: left; }
+}
+
+/* Lenis smooth scroll */
+html.lenis, html.lenis body { height: auto; }
+.lenis:not(.lenis-autoToggle).lenis-stopped { overflow: clip; }
+.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
+
+/* Theme toggle circular reveal (View Transitions) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }

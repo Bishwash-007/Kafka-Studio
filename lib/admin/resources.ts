@@ -141,3 +141,19 @@ export const resourceKeys = Object.keys(resources);
 export function getResource(key: string): Resource | null {
   return resources[key] ?? null;
 }
+
+/**
+ * Fixed width for a list column, picked from its field type. The first column (the row's
+ * name) gets no width and takes whatever is left; the table uses `table-fixed`.
+ */
+export function columnWidth(res: Resource, index: number): string | undefined {
+  if (index === 0) return undefined;
+  const type = res.fields.find((f) => f.name === res.columns[index].name)?.type;
+  switch (type) {
+    case "status": return "9rem";
+    case "boolean": return "11rem";
+    case "date": return "10rem";
+    case "number": return "7rem";
+    default: return "16rem";
+  }
+}

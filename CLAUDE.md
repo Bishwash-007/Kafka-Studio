@@ -9,6 +9,7 @@ Kafka Studio: a digital-agency marketing site plus a private admin dashboard (`/
 ## Commands
 
 - `npm run dev` — dev server (Turbopack). The user often already runs one on :3000; reuse it instead of starting another.
+- `npm run dev:https` — same on https://localhost:3000. Needed to log in to `/admin` from Safari: Neon Auth's `__Secure-` cookies are dropped over plain http, so every navigation bounces to login (Chrome/Firefox accept them on localhost).
 - `npm run build` / `npm run start`
 - `npm run lint` — ESLint flat config (`.agents/` and `.claude/` skill folders are ignored)
 - `npm run typecheck` — `tsc --noEmit` (stale `.next/types` errors after deleting routes are harmless; a build regenerates them)
@@ -32,7 +33,9 @@ Next.js 16.5 (App Router, `cacheComponents` + `partialPrefetching`), React 19.3,
 - **Cache Components rules (they cause build/dev errors if ignored):**
   - Dynamic public pages (`work/[slug]` etc.) read `params` inside a `<Suspense>` child, with `DetailSkeleton` as the fallback.
   - Client components using `usePathname`/`useSearchParams` must be inside `<Suspense>`.
-  - Each admin route folder has a `loading.tsx` so navigations stay instant.
+  - Admin pages have no `loading.tsx`. The page component itself is synchronous and renders the static frame (title, labels, table headers, buttons). Only the data parts sit in `<Suspense>` with value-shaped fallbacks from `components/admin/Skeleton.tsx` (`Bone`, `ListRowsSkeleton`, `TableRowsSkeleton`, `FieldsSkeleton`, `DetailBodySkeleton`, `TitleSkeleton`).
+  - Each data component runs `Promise.all([requireAdmin(), query])` so the session check and the query overlap. `requireAdmin()` is wrapped in React `cache()`, so several sections of one page share one session check. Never write before it resolves.
+  - `[resource]` and `[resource]/new` export `generateStaticParams` over `resourceKeys`, so each list's headings and form labels are prerendered.
   - `requireAdmin()` awaits `connection()` before reading the session.
 - **Config-driven admin:** `lib/admin/resources.ts` describes each content type (table, cache tag, fields, list columns). The generic `[resource]` list/new/edit pages, `components/admin/ResourceForm.tsx` and `saveResource`/`deleteResource` in `lib/admin/actions.ts` all run off it. To add a field, edit the schema, then migrate, then add it to the resource config. Messages and Applications have their own pages.
 - **Storage:** the bucket is private.

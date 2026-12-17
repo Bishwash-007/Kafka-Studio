@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/admin";
 import { db, schema as s } from "@/lib/db";
@@ -7,15 +8,16 @@ import { deleteMessage, setMessageStatus } from "@/lib/admin/actions";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { StatusSelect } from "@/components/admin/StatusSelect";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
+import { DetailBodySkeleton, TitleSkeleton } from "@/components/admin/Skeleton";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const STATUSES = ["new", "read", "replied", "archived"] as const;
 
-export default async function MessagePage({ params }: PageProps<"/admin/messages/[id]">) {
-  await requireAdmin();
+async function MessagePageContent({ params }: { params: PageProps<"/admin/messages/[id]">["params"] }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  let [m] = await db.select().from(s.messages).where(eq(s.messages.id, id)).limit(1);
+  // Auth check and query run together; the status update below waits for both.
+  let [, [m]] = await Promise.all([requireAdmin(), db.select().from(s.messages).where(eq(s.messages.id, id)).limit(1)]);
   if (!m) notFound();
   if (m.status === "new") {
     await setMessageStatus(id, "read");
@@ -64,5 +66,20 @@ export default async function MessagePage({ params }: PageProps<"/admin/messages
         </aside>
       </div>
     </>
+  );
+}
+
+export default function MessagePage({ params }: PageProps<"/admin/messages/[id]">) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <TitleSkeleton back={<Link href="/admin/messages" className="text-sm font-semibold text-muted hover:text-fg">← Messages</Link>} actions={2} />
+          <DetailBodySkeleton facts={["Email", "Company", "Services", "Budget", "Timeline", "Received"]} />
+        </>
+      }
+    >
+      <MessagePageContent params={params} />
+    </Suspense>
   );
 }

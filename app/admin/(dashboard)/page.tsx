@@ -1,29 +1,95 @@
 import Link from "next/link";
+import { Suspense, cache } from "react";
 import { requireAdmin } from "@/lib/auth/admin";
 import { overviewStats } from "@/lib/admin/queries";
 import { PageTitle, StatusPill } from "@/components/admin/PageTitle";
+import { Bone, ListRowsSkeleton } from "@/components/admin/Skeleton";
 import { fmtDate } from "@/lib/format";
 
-export default async function AdminHome() {
+// One auth check + one batch of queries, shared by every streamed section below.
+// They run in parallel; nothing renders unless the admin check passes.
+const getStats = cache(async () => (await Promise.all([requireAdmin(), overviewStats()]))[1]);
+
+type Stats = Awaited<ReturnType<typeof overviewStats>>;
+
+const TILES = [
+  { label: "New messages", key: "newMsgs", href: "/admin/messages", hot: true },
+  { label: "New applications", key: "newApps", href: "/admin/applications", hot: true },
+  { label: "Projects", key: "projects", href: "/admin/projects", hot: false },
+  { label: "Journal posts", key: "posts", href: "/admin/posts", hot: false },
+] as const;
+
+function Tiles({ s }: { s?: Stats }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {TILES.map((t) => {
+        const value = s?.[t.key];
+        const hot = t.hot && !!value;
+        return (
+          <Link key={t.label} href={t.href} className={`rounded-2xl p-6 transition-[transform,background-color] hover:-translate-y-0.5 ${hot ? "bg-pink text-ink" : "bg-surface"}`}>
+            <p className="text-sm font-medium opacity-70">{t.label}</p>
+            <p className="mt-3 h-12 font-display text-5xl font-bold leading-none tracking-[-0.04em]">
+              {value === undefined ? <Bone className="h-11 w-16 rounded-xl [--bone:color-mix(in_oklab,var(--surface),var(--fg)_7%)]" /> : value}
+            </p>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+async function LiveTiles() {
+  return <Tiles s={await getStats()} />;
+}
+
+async function SignedInAs() {
   const user = await requireAdmin();
-  const s = await overviewStats();
-  const tiles = [
-    { label: "New messages", value: s.newMsgs, href: "/admin/messages", hot: s.newMsgs > 0 },
-    { label: "New applications", value: s.newApps, href: "/admin/applications", hot: s.newApps > 0 },
-    { label: "Projects", value: s.projects, href: "/admin/projects" },
-    { label: "Journal posts", value: s.posts, href: "/admin/posts" },
-  ];
+  return <>Signed in as {user.email}</>;
+}
+
+async function Recent() {
+  const { recent } = await getStats();
+  if (recent.length === 0) return <li className="p-5 text-muted">No messages yet. They&rsquo;ll show up here when someone fills in the contact form.</li>;
+  return recent.map((m) => (
+    <li key={m.id}>
+      <Link href={`/admin/messages/${m.id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-surface">
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">{m.name}{m.company ? ` · ${m.company}` : ""}</span>
+          <span className="block truncate text-sm text-muted">{m.body}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3 text-sm text-muted">
+          {fmtDate(m.createdAt)} <StatusPill value={m.status} />
+        </span>
+      </Link>
+    </li>
+  ));
+}
+
+async function Drafts() {
+  const { drafts } = await getStats();
+  if (drafts.length === 0) return null;
   return (
     <>
-      <PageTitle title={<>Hello<span className="text-pink">.</span></>} sub={`Signed in as ${user.email}`} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {tiles.map((t) => (
-          <Link key={t.label} href={t.href} className={`rounded-2xl p-6 transition-transform hover:-translate-y-0.5 ${t.hot ? "bg-pink text-ink" : "bg-surface"}`}>
-            <p className="text-sm font-medium opacity-70">{t.label}</p>
-            <p className="mt-3 font-display text-5xl font-bold tracking-[-0.04em]">{t.value}</p>
-          </Link>
+      <h3 className="mb-2 mt-8 text-sm font-semibold text-muted">Drafts</h3>
+      <ul className="space-y-1">
+        {drafts.map((d) => (
+          <li key={d.id}><Link href={`/admin/posts/${d.id}`} className="underline decoration-pink decoration-2 underline-offset-4">{d.title}</Link></li>
         ))}
-      </div>
+      </ul>
+    </>
+  );
+}
+
+export default function AdminHome() {
+  return (
+    <>
+      <PageTitle
+        title={<>Hello<span className="text-pink">.</span></>}
+        sub={<Suspense fallback={<Bone className="h-4 w-64" />}><SignedInAs /></Suspense>}
+      />
+      <Suspense fallback={<Tiles />}>
+        <LiveTiles />
+      </Suspense>
 
       <div className="mt-10 grid gap-8 xl:grid-cols-[1.4fr_1fr]">
         <section>
@@ -32,20 +98,9 @@ export default async function AdminHome() {
             <Link href="/admin/messages" className="text-sm font-semibold underline decoration-pink decoration-2 underline-offset-4">All messages</Link>
           </div>
           <ul className="divide-y divide-line rounded-2xl border border-line">
-            {s.recent.length === 0 && <li className="p-5 text-muted">No messages yet. They&rsquo;ll show up here when someone fills in the contact form.</li>}
-            {s.recent.map((m) => (
-              <li key={m.id}>
-                <Link href={`/admin/messages/${m.id}`} className="flex items-center justify-between gap-4 p-4 hover:bg-surface">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold">{m.name}{m.company ? ` · ${m.company}` : ""}</span>
-                    <span className="block truncate text-sm text-muted">{m.body}</span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-3 text-sm text-muted">
-                    {fmtDate(m.createdAt)} <StatusPill value={m.status} />
-                  </span>
-                </Link>
-              </li>
-            ))}
+            <Suspense fallback={<ListRowsSkeleton rows={4} compact />}>
+              <Recent />
+            </Suspense>
           </ul>
         </section>
         <section>
@@ -62,16 +117,9 @@ export default async function AdminHome() {
               </Link>
             ))}
           </div>
-          {s.drafts.length > 0 && (
-            <>
-              <h3 className="mb-2 mt-8 text-sm font-semibold text-muted">Drafts</h3>
-              <ul className="space-y-1">
-                {s.drafts.map((d) => (
-                  <li key={d.id}><Link href={`/admin/posts/${d.id}`} className="underline decoration-pink decoration-2 underline-offset-4">{d.title}</Link></li>
-                ))}
-              </ul>
-            </>
-          )}
+          <Suspense fallback={null}>
+            <Drafts />
+          </Suspense>
         </section>
       </div>
     </>

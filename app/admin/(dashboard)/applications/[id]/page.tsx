@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth/admin";
 import { db, schema as s } from "@/lib/db";
@@ -8,20 +9,20 @@ import { presignDownload } from "@/lib/storage";
 import { PageTitle } from "@/components/admin/PageTitle";
 import { StatusSelect } from "@/components/admin/StatusSelect";
 import { ConfirmButton } from "@/components/admin/ConfirmButton";
+import { DetailBodySkeleton, TitleSkeleton } from "@/components/admin/Skeleton";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const STATUSES = ["new", "reviewing", "interview", "rejected", "hired"] as const;
 
-export default async function ApplicationPage({ params }: PageProps<"/admin/applications/[id]">) {
-  await requireAdmin();
+async function ApplicationPageContent({ params }: { params: PageProps<"/admin/applications/[id]">["params"] }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
-  const [row] = await db
+  const [, [row]] = await Promise.all([requireAdmin(), db
     .select({ a: s.applications, job: s.jobs.title })
     .from(s.applications)
     .leftJoin(s.jobs, eq(s.applications.jobId, s.jobs.id))
     .where(eq(s.applications.id, id))
-    .limit(1);
+    .limit(1)]);
   if (!row) notFound();
   const { a, job } = row;
   const resume = a.resumeKey ? await presignDownload(a.resumeKey) : null;
@@ -60,5 +61,20 @@ export default async function ApplicationPage({ params }: PageProps<"/admin/appl
         </aside>
       </div>
     </>
+  );
+}
+
+export default function ApplicationPage({ params }: PageProps<"/admin/applications/[id]">) {
+  return (
+    <Suspense
+      fallback={
+        <>
+          <TitleSkeleton back={<Link href="/admin/applications" className="text-sm font-semibold text-muted hover:text-fg">← Applications</Link>} actions={2} />
+          <DetailBodySkeleton facts={["Email", "Links", "CV"]} />
+        </>
+      }
+    >
+      <ApplicationPageContent params={params} />
+    </Suspense>
   );
 }

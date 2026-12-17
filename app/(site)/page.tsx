@@ -7,6 +7,7 @@ import { Engage } from "@/components/home/Engage";
 import { Testimonials } from "@/components/home/Testimonials";
 import { TeamTeaser } from "@/components/home/TeamTeaser";
 import { Faq } from "@/components/home/Faq";
+import { ClosingCta } from "@/components/home/ClosingCta";
 
 export default function HomePage() {
   return (
@@ -20,6 +21,7 @@ export default function HomePage() {
       <Testimonials />
       <TeamTeaser />
       <Faq />
+      <ClosingCta />
     </>
   );
 }

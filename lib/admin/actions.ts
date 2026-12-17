@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { updateTag } from "next/cache";
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
@@ -134,6 +135,23 @@ export async function deleteApplication(id: string) {
 
 // ---------- auth ----------
 
+// Neon Auth checks the browser's exact Origin (scheme + host) against its trusted domains.
+// The SDK reports a refusal as 403 "Invalid origin" (code INVALID_ORIGIN or feature_not_supported).
+async function isOriginError(error: { status?: number; code?: string; message?: string }) {
+  const hit = error.code === "INVALID_ORIGIN" || /invalid origin/i.test(error.message ?? "");
+  if (hit) console.error(`[admin] Neon Auth refused origin "${await requestOrigin()}". Add it to trusted domains in Neon Auth.`, error);
+  return hit;
+}
+
+async function requestOrigin() {
+  const h = await headers();
+  return h.get("origin") || h.get("referer")?.split("/").slice(0, 3).join("/") || "(none)";
+}
+
+async function originMessage() {
+  return `Neon Auth doesn't trust this address yet: ${await requestOrigin()}. Add exactly that under trusted domains in the Neon console, then try again.`;
+}
+
 export type AuthState = { error?: string } | undefined;
 
 export async function signInAction(_: AuthState, form: FormData): Promise<AuthState> {
@@ -150,17 +168,14 @@ export async function signInAction(_: AuthState, form: FormData): Promise<AuthSt
     const { error } = await auth.signUp.email({ email, password, name: "Admin" });
     if (error) {
       console.error("[admin] setup failed", error);
-      if (error.code === "INVALID_ORIGIN") return { error: "This site's address isn't allowed to sign in yet. Add it under trusted domains in Neon Auth." };
+      if (await isOriginError(error)) return { error: await originMessage() };
       return { error: error.message ?? "Couldn't create the account." };
     }
   } else {
     const { error } = await auth.signIn.email({ email, password });
     if (error) {
       // Only a bad email/password should read as one; anything else is setup, so say so and log it.
-      if (error.code === "INVALID_ORIGIN") {
-        console.error("[admin] sign-in refused: this domain isn't a trusted domain in Neon Auth", error);
-        return { error: "This site's address isn't allowed to sign in yet. Add it under trusted domains in Neon Auth." };
-      }
+      if (await isOriginError(error)) return { error: await originMessage() };
       if (error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD") return { error: "Wrong email or password." };
       console.error("[admin] sign-in failed", error);
       return { error: "Couldn't sign in right now. Check the server logs." };

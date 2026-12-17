@@ -148,10 +148,23 @@ export async function signInAction(_: AuthState, form: FormData): Promise<AuthSt
     const existing = await db.execute(sql`select 1 from neon_auth."user" where lower(email) = ${email} limit 1`);
     if (existing.rows.length) return { error: "The admin account already exists. Sign in instead." };
     const { error } = await auth.signUp.email({ email, password, name: "Admin" });
-    if (error) return { error: error.message ?? "Couldn't create the account." };
+    if (error) {
+      console.error("[admin] setup failed", error);
+      if (error.code === "INVALID_ORIGIN") return { error: "This site's address isn't allowed to sign in yet. Add it under trusted domains in Neon Auth." };
+      return { error: error.message ?? "Couldn't create the account." };
+    }
   } else {
     const { error } = await auth.signIn.email({ email, password });
-    if (error) return { error: "Wrong email or password." };
+    if (error) {
+      // Only a bad email/password should read as one; anything else is setup, so say so and log it.
+      if (error.code === "INVALID_ORIGIN") {
+        console.error("[admin] sign-in refused: this domain isn't a trusted domain in Neon Auth", error);
+        return { error: "This site's address isn't allowed to sign in yet. Add it under trusted domains in Neon Auth." };
+      }
+      if (error.status === 401 || error.code === "INVALID_EMAIL_OR_PASSWORD") return { error: "Wrong email or password." };
+      console.error("[admin] sign-in failed", error);
+      return { error: "Couldn't sign in right now. Check the server logs." };
+    }
   }
   redirect("/admin");
 }
